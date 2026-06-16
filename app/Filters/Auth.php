@@ -10,8 +10,9 @@ class Auth implements FilterInterface
 {
     public function before(RequestInterface $request, $arguments = null)
     {
+        // Do something here
         if (!session()->has('isLoggedIn')) {
-            return redirect()->to(site_url('login'));
+        return redirect()->to(site_url('login'));
         }
     }
 
