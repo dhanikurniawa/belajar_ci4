@@ -99,20 +99,37 @@ class TransaksiController extends BaseController
     }
 
     public function checkout()
-    {  
-        $service = new RajaOngkirService();
-        $response = $service->getDestination('semarang');
-        $response2 = $service->getCost('64999','65042','1000','jne');
+{
+    helper('transaksi');
 
-        $data = [
-            'items' => $this->cart->contents(),
-            'total' => $this->cart->total() ,
-            'response' => $response,
-            'response2' => $response2
-        ];
+    $service = new RajaOngkirService();
+    $response = $service->getDestination('semarang');
+    $response2 = $service->getCost('64999', '65042', '1000', 'jne');
 
-        return view('v_checkout', $data);
-    }
+    $totalHarga = $this->cart->total();
+
+    // Belum ada kupon saat halaman pertama dibuka
+    $kupon = '';
+
+    $diskonKupon = hitung_diskon_kupon($totalHarga, $kupon);
+    $biayaAdmin = hitung_biaya_admin($totalHarga);
+    $cashback = hitung_cashback($totalHarga);
+
+    $subtotal = $totalHarga - $diskonKupon + $biayaAdmin;
+
+    $data = [
+        'items' => $this->cart->contents(),
+        'total' => $totalHarga,
+        'diskonKupon' => $diskonKupon,
+        'biayaAdmin' => $biayaAdmin,
+        'cashback' => $cashback,
+        'subtotal' => $subtotal,
+        'response' => $response,
+        'response2' => $response2
+    ];
+
+    return view('v_checkout', $data);
+}
 
     public function destinations()
     {
@@ -176,15 +193,29 @@ class TransaksiController extends BaseController
         foreach ($cartItems as $item) {
             $subtotal += $item['qty'] * $item['price'];
         }
+        helper('transaksi');
+
+        $kupon = strtoupper(trim($this->request->getPost('kupon_code')));
+
+        $diskonKupon = hitung_diskon_kupon($subtotal, $kupon);
+        $biayaAdmin = hitung_biaya_admin($subtotal);
+        $cashback = hitung_cashback($subtotal);
 
         $ongkir = (int) $this->request->getPost('ongkir');
 
+        $grandTotal = ($subtotal - $diskonKupon + $biayaAdmin) + $ongkir;
+
         $transaction = [
-            'username'    => $this->request->getPost('username'),
-            'alamat'      => $this->request->getPost('alamat'),
-            'ongkir'      => $ongkir,
-            'total_harga' => $subtotal + $ongkir,
-            'status'      => 0, 
+            'username' => $this->request->getPost('username'),
+            'alamat' => $this->request->getPost('alamat'),
+            'ongkir' => $ongkir,
+            'total_harga' => $grandTotal,
+            'status' => 0,
+
+            'biaya_admin' => $biayaAdmin,
+            'kupon_code' => $kupon,
+            'diskon_kupon' => $diskonKupon,
+            'cashback' => $cashback
         ];
 
         // insert transaction
